@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speed Breaker</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #0f172a;
+      font-family: Arial, sans-serif;
+      color: white;
+    }
+
+    .game-container {
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      margin-top: 5px;
+      margin-bottom: 20px;
+    }
+
+    #modeScreen,
+    #levelSelectScreen {
+      max-width: 560px;
+      padding: 25px;
+      background: #1e293b;
+      border: 4px solid #3b82f6;
+      border-radius: 10px;
+    }
+
+    #modeScreen p,
+    #levelSelectScreen p {
+      color: #d1d5db;
+      line-height: 1.5;
+      margin-top: 8px;
+      margin-bottom: 20px;
+    }
+
+    #gameScreen,
+    #levelSelectScreen {
+      display: none;
+    }
+
+    #info {
+      margin-bottom: 12px;
+      font-size: 18px;
+      line-height: 1.6;
+    }
+
+    canvas {
+      background: #1e3a8a;
+      border: 4px solid #3b82f6;
+      display: block;
+      margin: 0 auto;
+    }
+
+    canvas.boss-level {
+      background: #7f1d1d;
+      border-color: #dc2626;
+    }
+
+    #message {
+      margin-top: 15px;
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+    .controls {
+      margin-top: 8px;
+      font-size: 14px;
+      color: #d1d5db;
+    }
+
+    button {
+      margin-top: 10px;
+      margin-left: 5px;
+      margin-right: 5px;
+      padding: 10px 18px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .secondary-button {
+      background: #475569;
+    }
+
+    .secondary-button:hover {
+      background: #334155;
+    }
+
+    .level-button {
+      width: 140px;
+    }
+
+    .mode-option {
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+
+    <div id="modeScreen">
+      <h1>Speed Breaker</h1>
+      <h2>Choose Game Mode</h2>
+
+      <div class="mode-option">
+        <button onclick="chooseMode('practice')">Practice Mode</button>
+        <p>
+          Choose a single level or play through all levels with no timer.
+        </p>
+      </div>
+
+      <div class="mode-option">
+        <button onclick="chooseMode('timed')">Timed Mode</button>
+        <p>
+          Play all 6 levels while the game tracks your completion time.
+        </p>
+      </div>
+    </div>
+
+    <div id="levelSelectScreen">
+      <h1>Speed Breaker</h1>
+      <h2>Level Select</h2>
+      <p>Choose a single level, or play the full game.</p>
+
+      <div>
+        <button class="level-button" onclick="startPracticeLevel(1)">Checkers</button>
+        <button class="level-button" onclick="startPracticeLevel(2)">The Wall</button>
+        <button class="level-button" onclick="startPracticeLevel(3)">Alien</button>
+      </div>
+
+      <div>
+        <button class="level-button" onclick="startPracticeLevel(4)">Tunnels</button>
+        <button class="level-button" onclick="startPracticeLevel(5)">Castle</button>
+        <button class="level-button" onclick="startPracticeLevel(6)">Boss Level</button>
+      </div>
+
+      <div>
+        <button onclick="startPracticeAllLevels()">Play All</button>
+      </div>
+
+      <button class="secondary-button" onclick="returnToMainMenu()">Back</button>
+    </div>
+
+    <div id="gameScreen">
+      <h1>Speed Breaker</h1>
+
+      <div id="info">
+        Mode: <span id="modeDisplay">Practice</span><br>
+        Level: <span id="levelDisplay">1</span> / <span id="levelTotalDisplay">6</span><br>
+        Score: <span id="score">0</span><br>
+        Balls: <span id="ballCount">1</span><br>
+        <span id="timerRow">Time: <span id="timer">0:00</span></span>
+      </div>
+
+      <canvas id="game" width="500" height="400"></canvas>
+
+      <div class="controls">
+        Left/Right Arrows: Move Paddle | Up Arrow: Start Level
+      </div>
+
+      <div id="message">Press the Up Arrow to start Level 1</div>
+
+      <button onclick="restartGame()">Restart</button>
+      <button class="secondary-button" onclick="returnToMainMenu()">Main Menu</button>
+    </div>
+  </div>
+
+  <script>
+    const modeScreen = document.getElementById("modeScreen");
+    const levelSelectScreen = document.getElementById("levelSelectScreen");
+    const gameScreen = document.getElementById("gameScreen");
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const modeDisplay = document.getElementById("modeDisplay");
+    const scoreDisplay = document.getElementById("score");
+    const levelDisplay = document.getElementById("levelDisplay");
+    const levelTotalDisplay = document.getElementById("levelTotalDisplay");
+    const ballCountDisplay = document.getElementById("ballCount");
+    const timerDisplay = document.getElementById("timer");
+    const timerRow = document.getElementById("timerRow");
+    const message = document.getElementById("message");
+
+    const totalLevels = 6;
+    const maxBalls = 3;
+
+    let gameMode = "practice";
+    let playAllLevels = true;
+    let selectedSingleLevel = 1;
+
+    let score = 0;
+    let currentLevel = 1;
+
+    let gameOver = false;
+    let gameWon = false;
+    let levelRunning = false;
+
+    let rightPressed = false;
+    let leftPressed = false;
+
+    let elapsedTime = 0;
+    let levelStartTime = null;
+
+    let animationId = null;
+
+    const paddle = {
+      normalWidth: 90,
+      poweredWidth: 140,
+      width: 90,
+      height: 12,
+      x: canvas.width / 2 - 45,
+      y: canvas.height - 25,
+      speed: 7
+    };
+
+    const ballSettings = {
+      radius: 8
+    };
+
+    const levelLaunches = {
+      1: { dx: 4, dy: -4 },
+      2: { dx: -3.5, dy: -4.5 },
+      3: { dx: 4.8, dy: -3.6 },
+      4: { dx: -4.2, dy: -4.1 },
+      5: { dx: 2.8, dy: -5 },
+      6: { dx: 3.6, dy: -5.1 }
+    };
+
+    let balls = [];
+
+    const brickSettings = {
+      width: 34,
+      height: 14,
+      padding: 2,
+      offsetTop: 45,
+      offsetLeft: 26
+    };
+
+    const bossBrickSettings = {
+      width: 24,
+      height: 11,
+      padding: 2,
+      offsetTop: 42,
+      offsetLeft: 34
+    };
+
+    const powerUpDropSettings = {
+      width: 18,
+      height: 18,
+      speed: 2.5
+    };
+
+    let bricks = [];
+    let powerUpDrops = [];
+
+    function chooseMode(mode) {
+      gameMode = mode;
+
+      modeScreen.style.display = "none";
+
+      if (gameMode === "practice") {
+        levelSelectScreen.style.display = "block";
+        gameScreen.style.display = "none";
+      } else {
+        playAllLevels = true;
+        selectedSingleLevel = 1;
+
+        levelSelectScreen.style.display = "none";
+        gameScreen.style.display = "block";
+
+        modeDisplay.textContent = "Timed";
+        timerRow.style.display = "inline";
+        levelTotalDisplay.textContent = totalLevels;
+
+        startGame(1);
+      }
+    }
+
+    function startPracticeLevel(level) {
+      playAllLevels = false;
+      selectedSingleLevel = level;
+
+      levelSelectScreen.style.display = "none";
+      gameScreen.style.display = "block";
+
+      modeDisplay.textContent = "Practice";
+      timerRow.style.display = "none";
+      levelTotalDisplay.textContent = "1";
+
+      startGame(level);
+    }
+
+    function startPracticeAllLevels() {
+      playAllLevels = true;
+      selectedSingleLevel = 1;
+
+      levelSelectScreen.style.display = "none";
+      gameScreen.style.display = "block";
+
+      modeDisplay.textContent = "Practice";
+      timerRow.style.display = "none";
+      levelTotalDisplay.textContent = totalLevels;
+
+      startGame(1);
+    }
+
+    function returnToMainMenu() {
+      cancelAnimationFrame(animationId);
+
+      gameOver = true;
+      levelRunning = false;
+
+      canvas.classList.remove("boss-level");
+
+      gameScreen.style.display = "none";
+      levelSelectScreen.style.display = "none";
+      modeScreen.style.display = "block";
+    }
+
+    function startGame(startingLevel) {
+      cancelAnimationFrame(animationId);
+
+      score = 0;
+      currentLevel = startingLevel;
+
+      elapsedTime = 0;
+      levelStartTime = null;
+      updateTimerDisplay();
+
+      gameOver = false;
+      gameWon = false;
+      levelRunning = false;
+
+      scoreDisplay.textContent = score;
+
+      setupLevel(currentLevel);
+
+      animationId = requestAnimationFrame(updateGame);
+    }
+
+    function setupLevel(level) {
+      levelRunning = false;
+
+      if (level === 6) {
+        canvas.classList.add("boss-level");
+      } else {
+        canvas.classList.remove("boss-level");
+      }
+
+      resetPowerUps();
+
+      paddle.x = canvas.width / 2 - paddle.width / 2;
+      paddle.y = canvas.height - 25;
+
+      const launch = levelLaunches[level];
+
+      balls = [
+        createBall(
+          canvas.width / 2,
+          canvas.height - 45,
+          launch.dx,
+          launch.dy
+        )
+      ];
+
+      powerUpDrops = [];
+
+      createBricks(level);
+
+      if (gameMode === "practice" && !playAllLevels) {
+        levelDisplay.textContent = getLevelName(currentLevel);
+      } else {
+        levelDisplay.textContent = currentLevel;
+      }
+
+      updateBallCount();
+
+      if (currentLevel === 6) {
+        message.textContent = "Boss Level! Press the Up Arrow to start.";
+      } else {
+        message.textContent = "Press the Up Arrow to start " + getLevelName(currentLevel) + ".";
+      }
+
+      drawGame();
+    }
+
+    function getLevelName(level) {
+      if (level === 1) return "Checkers";
+      if (level === 2) return "The Wall";
+      if (level === 3) return "Alien";
+      if (level === 4) return "Tunnels";
+      if (level === 5) return "Castle";
+      if (level === 6) return "Boss Level";
+      return "Level " + level;
+    }
+
+    function resetPowerUps() {
+      paddle.width = paddle.normalWidth;
+      powerUpDrops = [];
+    }
+
+    function startLevel() {
+      if (gameOver || gameWon || levelRunning) return;
+
+      levelRunning = true;
+
+      if (gameMode === "timed") {
+        levelStartTime = performance.now();
+      }
+
+      message.textContent = getLevelName(currentLevel);
+    }
+
+    function createBall(x, y, dx, dy) {
+      return {
+        x: x,
+        y: y,
+        radius: ballSettings.radius,
+        dx: dx,
+        dy: dy
+      };
+    }
+
+    function createBricks(level) {
+      bricks = [];
+
+      if (level === 1) {
+        createLevelOne();
+      } else if (level === 2) {
+        createLevelTwo();
+      } else if (level === 3) {
+        createLevelThree();
+      } else if (level === 4) {
+        createLevelFour();
+      } else if (level === 5) {
+        createLevelFive();
+      } else if (level === 6) {
+        createBossLevel();
+      }
+    }
+
+    function addBrick(x, y, type = "normal", width = brickSettings.width, height = brickSettings.height) {
+      bricks.push({
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        visible: true,
+        type: type
+      });
+    }
+
+    function brickX(col) {
+      return col * (brickSettings.width + brickSettings.padding) + brickSettings.offsetLeft;
+    }
+
+    function brickY(row) {
+      return row * (brickSettings.height + brickSettings.padding) + brickSettings.offsetTop;
+    }
+
+    function bossBrickX(col) {
+      return col * (bossBrickSettings.width + bossBrickSettings.padding) + bossBrickSettings.offsetLeft;
+    }
+
+    function bossBrickY(row) {
+      return row * (bossBrickSettings.height + bossBrickSettings.padding) + bossBrickSettings.offsetTop;
+    }
+
+    function createLevelOne() {
+      const rows = 7;
+      const cols = 12;
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          if ((row + col) % 2 === 0 || row === 0) {
+            let type = "normal";
+
+            if (row === 2 && col === 4) {
+              type = "extraBall";
+            } else if (row === 4 && col === 6) {
+              type = "longPaddle";
+            } else if (row === 6 && col === 2) {
+              type = "speed";
+            }
+
+            addBrick(brickX(col), brickY(row), type);
+          }
+        }
+      }
+    }
+
+    function createLevelTwo() {
+      const rows = 6;
+      const cols = 12;
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          let type = "normal";
+
+          if (row === 1 && col === 3) {
+            type = "extraBall";
+          } else if (row === 4 && col === 1) {
+            type = "extraBall";
+          } else if (row === 2 && col === 7) {
+            type = "longPaddle";
+          } else if (row === 4 && col === 10) {
+            type = "speed";
+          }
+
+          addBrick(brickX(col), brickY(row), type);
+        }
+      }
+    }
+
+    function createLevelThree() {
+      const pattern = [
+        [0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0],
+        [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0],
+        [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        [1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1],
+        [1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1],
+        [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        [0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0]
+      ];
+
+      for (let row = 0; row < pattern.length; row++) {
+        for (let col = 0; col < pattern[row].length; col++) {
+          if (pattern[row][col] === 1) {
+            let type = "normal";
+
+            if (row === 1 && col === 3) {
+              type = "extraBall";
+            } else if (row === 5 && col === 8) {
+              type = "longPaddle";
+            } else if (row === 2 && col === 5) {
+              type = "speed";
+            }
+
+            addBrick(brickX(col), brickY(row), type);
+          }
+        }
+      }
+    }
+
+    function createLevelFour() {
+      const pattern = [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1],
+        [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+        [1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],
+        [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+        [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      ];
+
+      for (let row = 0; row < pattern.length; row++) {
+        for (let col = 0; col < pattern[row].length; col++) {
+          if (pattern[row][col] === 1) {
+            let type = "normal";
+
+            if (row === 1 && col === 3) {
+              type = "extraBall";
+            } else if (row === 3 && col === 5) {
+              type = "longPaddle";
+            } else if (row === 5 && col === 8) {
+              type = "speed";
+            }
+
+            addBrick(brickX(col), brickY(row), type);
+          }
+        }
+      }
+    }
+
+    function createLevelFive() {
+      const pattern = [
+        [1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0],
+        [0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0],
+        [1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1],
+        [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      ];
+
+      for (let row = 0; row < pattern.length; row++) {
+        for (let col = 0; col < pattern[row].length; col++) {
+          if (pattern[row][col] === 1) {
+            let type = "normal";
+
+            if (row === 1 && col === 1) {
+              type = "extraBall";
+            } else if (row === 3 && col === 8) {
+              type = "longPaddle";
+            } else if (row === 6 && col === 10) {
+              type = "speed";
+            }
+
+            addBrick(brickX(col), brickY(row), type);
+          }
+        }
+      }
+    }
+
+    function createBossLevel() {
+      const pattern = [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+        [1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      ];
+
+      for (let row = 0; row < pattern.length; row++) {
+        for (let col = 0; col < pattern[row].length; col++) {
+          if (pattern[row][col] === 1) {
+            let type = "normal";
+
+            if (
+              (row === 1 && col === 5) ||
+              (row === 4 && col === 8) ||
+              (row === 7 && col === 12)
+            ) {
+              type = "speed";
+            }
+
+            addBrick(
+              bossBrickX(col),
+              bossBrickY(row),
+              type,
+              bossBrickSettings.width,
+              bossBrickSettings.height
+            );
+          }
+        }
+      }
+    }
+
+    function updateGame() {
+      if (gameOver || gameWon) return;
+
+      movePaddle();
+
+      if (levelRunning) {
+        moveBalls();
+        movePowerUpDrops();
+
+        checkWallCollisions();
+        checkPaddleCollisions();
+        checkBrickCollisions();
+        checkPowerUpDropCollisions();
+
+        removeLostBalls();
+        removeMissedPowerUpDrops();
+
+        if (balls.length === 0) {
+          endGame();
+          return;
+        }
+      }
+
+      if (gameMode === "timed") {
+        updateTimerDisplay();
+      }
+
+      drawGame();
+
+      animationId = requestAnimationFrame(updateGame);
+    }
+
+    function movePaddle() {
+      if (rightPressed && paddle.x + paddle.width < canvas.width) {
+        paddle.x += paddle.speed;
+      }
+
+      if (leftPressed && paddle.x > 0) {
+        paddle.x -= paddle.speed;
+      }
+    }
+
+    function moveBalls() {
+      balls.forEach(ball => {
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+      });
+    }
+
+    function movePowerUpDrops() {
+      powerUpDrops.forEach(drop => {
+        drop.y += drop.speed;
+      });
+    }
+
+    function checkWallCollisions() {
+      balls.forEach(ball => {
+        if (
+          ball.x + ball.radius > canvas.width ||
+          ball.x - ball.radius < 0
+        ) {
+          ball.dx = -ball.dx;
+        }
+
+        if (ball.y - ball.radius < 0) {
+          ball.dy = -ball.dy;
+        }
+      });
+    }
+
+    function checkPaddleCollisions() {
+      balls.forEach(ball => {
+        const ballBottom = ball.y + ball.radius;
+        const ballTop = ball.y - ball.radius;
+        const ballRight = ball.x + ball.radius;
+        const ballLeft = ball.x - ball.radius;
+
+        const paddleTop = paddle.y;
+        const paddleBottom = paddle.y + paddle.height;
+        const paddleLeft = paddle.x;
+        const paddleRight = paddle.x + paddle.width;
+
+        if (
+          ballBottom >= paddleTop &&
+          ballTop <= paddleBottom &&
+          ballRight >= paddleLeft &&
+          ballLeft <= paddleRight &&
+          ball.dy > 0
+        ) {
+          ball.dy = -Math.abs(ball.dy);
+
+          const paddleCenter = paddle.x + paddle.width / 2;
+          const hitPosition = ball.x - paddleCenter;
+
+          ball.dx = hitPosition * 0.08;
+        }
+      });
+    }
+
+    function checkBrickCollisions() {
+      for (let b = 0; b < balls.length; b++) {
+        const ball = balls[b];
+
+        for (let i = 0; i < bricks.length; i++) {
+          const brick = bricks[i];
+
+          if (!brick.visible) continue;
+
+          if (
+            ball.x + ball.radius > brick.x &&
+            ball.x - ball.radius < brick.x + brick.width &&
+            ball.y + ball.radius > brick.y &&
+            ball.y - ball.radius < brick.y + brick.height
+          ) {
+            brick.visible = false;
+            ball.dy = -ball.dy;
+
+            score++;
+            scoreDisplay.textContent = score;
+
+            if (brick.type !== "normal") {
+              createPowerUpDrop(brick);
+            }
+
+            if (levelCleared()) {
+              advanceLevel();
+            }
+
+            return;
+          }
+        }
+      }
+    }
+
+    function createPowerUpDrop(brick) {
+      powerUpDrops.push({
+        x: brick.x + brick.width / 2 - powerUpDropSettings.width / 2,
+        y: brick.y + brick.height / 2,
+        width: powerUpDropSettings.width,
+        height: powerUpDropSettings.height,
+        speed: powerUpDropSettings.speed,
+        type: brick.type
+      });
+    }
+
+    function checkPowerUpDropCollisions() {
+      for (let i = powerUpDrops.length - 1; i >= 0; i--) {
+        const drop = powerUpDrops[i];
+
+        const dropBottom = drop.y + drop.height;
+        const dropTop = drop.y;
+        const dropRight = drop.x + drop.width;
+        const dropLeft = drop.x;
+
+        const paddleTop = paddle.y;
+        const paddleBottom = paddle.y + paddle.height;
+        const paddleLeft = paddle.x;
+        const paddleRight = paddle.x + paddle.width;
+
+        if (
+          dropBottom >= paddleTop &&
+          dropTop <= paddleBottom &&
+          dropRight >= paddleLeft &&
+          dropLeft <= paddleRight
+        ) {
+          activatePowerUp(drop.type, drop);
+          powerUpDrops.splice(i, 1);
+        }
+      }
+    }
+
+    function activatePowerUp(type, drop) {
+      if (type === "extraBall") {
+        addExtraBall(drop);
+        message.textContent = "Power-up caught! An extra ball appeared!";
+      } else if (type === "longPaddle") {
+        increasePaddleLength();
+        message.textContent = "Power-up caught! Your paddle is longer!";
+      } else if (type === "speed") {
+        speedUpBalls();
+        message.textContent = "Speed power-up caught! The ball is faster!";
+      }
+    }
+
+    function addExtraBall(drop) {
+      if (balls.length >= maxBalls) return;
+
+      const newBall = createBall(
+        drop.x + drop.width / 2,
+        paddle.y - ballSettings.radius - 2,
+        4,
+        -4
+      );
+
+      balls.push(newBall);
+      updateBallCount();
+    }
+
+    function increasePaddleLength() {
+      paddle.width = paddle.poweredWidth;
+
+      if (paddle.x + paddle.width > canvas.width) {
+        paddle.x = canvas.width - paddle.width;
+      }
+    }
+
+    function speedUpBalls() {
+      const speedIncrease = 1.15;
+
+      balls.forEach(ball => {
+        ball.dx *= speedIncrease;
+        ball.dy *= speedIncrease;
+      });
+    }
+
+    function removeLostBalls() {
+      balls = balls.filter(ball => {
+        return ball.y - ball.radius <= canvas.height;
+      });
+
+      updateBallCount();
+    }
+
+    function removeMissedPowerUpDrops() {
+      powerUpDrops = powerUpDrops.filter(drop => {
+        return drop.y <= canvas.height;
+      });
+    }
+
+    function updateBallCount() {
+      ballCountDisplay.textContent = balls.length;
+    }
+
+    function levelCleared() {
+      return bricks.every(brick => !brick.visible);
+    }
+
+    function advanceLevel() {
+      stopTimerForLevel();
+      levelRunning = false;
+
+      if (gameMode === "practice" && !playAllLevels) {
+        winGame();
+        return;
+      }
+
+      if (currentLevel < totalLevels) {
+        currentLevel++;
+        setupLevel(currentLevel);
+      } else {
+        winGame();
+      }
+    }
+
+    function getCurrentElapsedTime() {
+      if (gameMode === "timed" && levelRunning && levelStartTime !== null) {
+        return elapsedTime + (performance.now() - levelStartTime);
+      }
+
+      return elapsedTime;
+    }
+
+    function stopTimerForLevel() {
+      if (gameMode === "timed" && levelStartTime !== null) {
+        elapsedTime += performance.now() - levelStartTime;
+        levelStartTime = null;
+      }
+    }
+
+    function updateTimerDisplay() {
+      const totalMilliseconds = getCurrentElapsedTime();
+      const totalSeconds = Math.floor(totalMilliseconds / 1000);
+
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+
+      timerDisplay.textContent = minutes + ":" + seconds.toString().padStart(2, "0");
+    }
+
+    function getFinalTimeText() {
+      const totalMilliseconds = getCurrentElapsedTime();
+      const totalSeconds = Math.floor(totalMilliseconds / 1000);
+
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+
+      return minutes + ":" + seconds.toString().padStart(2, "0");
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawBricks();
+      drawPaddle();
+      drawBalls();
+      drawPowerUpDrops();
+    }
+
+    function drawBricks() {
+      bricks.forEach(brick => {
+        if (!brick.visible) return;
+
+        ctx.fillStyle = "#22c55e";
+
+        ctx.fillRect(
+          brick.x,
+          brick.y,
+          brick.width,
+          brick.height
+        );
+
+        ctx.strokeStyle = "#14532d";
+        ctx.strokeRect(
+          brick.x,
+          brick.y,
+          brick.width,
+          brick.height
+        );
+      });
+    }
+
+    function drawPaddle() {
+      ctx.fillStyle = "#60a5fa";
+      ctx.fillRect(
+        paddle.x,
+        paddle.y,
+        paddle.width,
+        paddle.height
+      );
+    }
+
+    function drawBalls() {
+      balls.forEach(ball => {
+        ctx.beginPath();
+        ctx.arc(
+          ball.x,
+          ball.y,
+          ball.radius,
+          0,
+          Math.PI * 2
+        );
+        ctx.fillStyle = "#e5e7eb";
+        ctx.fill();
+        ctx.closePath();
+      });
+    }
+
+    function drawPowerUpDrops() {
+      powerUpDrops.forEach(drop => {
+        if (drop.type === "extraBall") {
+          ctx.fillStyle = "#facc15";
+        } else if (drop.type === "longPaddle") {
+          ctx.fillStyle = "#38bdf8";
+        } else if (drop.type === "speed") {
+          ctx.fillStyle = "#c084fc";
+        }
+
+        ctx.fillRect(drop.x, drop.y, drop.width, drop.height);
+
+        ctx.fillStyle = "#111827";
+        ctx.font = "bold 12px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        let symbol = "?";
+
+        if (drop.type === "extraBall") {
+          symbol = "2";
+        } else if (drop.type === "longPaddle") {
+          symbol = "L";
+        } else if (drop.type === "speed") {
+          symbol = "S";
+        }
+
+        ctx.fillText(
+          symbol,
+          drop.x + drop.width / 2,
+          drop.y + drop.height / 2
+        );
+      });
+    }
+
+    function endGame() {
+      stopTimerForLevel();
+
+      gameOver = true;
+      levelRunning = false;
+
+      if (gameMode === "timed") {
+        message.textContent = "Game Over! Time: " + getFinalTimeText() + ". Press Restart to try again.";
+      } else {
+        message.textContent = "Game Over! Press Restart to try again.";
+      }
+
+      drawGame();
+    }
+
+    function winGame() {
+      stopTimerForLevel();
+
+      gameWon = true;
+      levelRunning = false;
+
+      if (gameMode === "timed") {
+        message.textContent = "You win! You cleared all 6 levels in " + getFinalTimeText() + "!";
+      } else if (!playAllLevels) {
+        message.textContent = "You win! You cleared " + getLevelName(selectedSingleLevel) + "!";
+      } else {
+        message.textContent = "You win! You cleared all 6 levels!";
+      }
+
+      drawGame();
+    }
+
+    function restartGame() {
+      if (gameMode === "practice" && !playAllLevels) {
+        startGame(selectedSingleLevel);
+      } else {
+        startGame(1);
+      }
+    }
+
+    document.addEventListener("keydown", event => {
+      if (
+        event.key === "ArrowRight" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowUp"
+      ) {
+        event.preventDefault();
+      }
+
+      if (event.key === "ArrowRight") {
+        rightPressed = true;
+      } else if (event.key === "ArrowLeft") {
+        leftPressed = true;
+      } else if (event.key === "ArrowUp") {
+        startLevel();
+      }
+    });
+
+    document.addEventListener("keyup", event => {
+      if (
+        event.key === "ArrowRight" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowUp"
+      ) {
+        event.preventDefault();
+      }
+
+      if (event.key === "ArrowRight") {
+        rightPressed = false;
+      } else if (event.key === "ArrowLeft") {
+        leftPressed = false;
+      }
+    });
+  </script>
+</body>
+</html>
